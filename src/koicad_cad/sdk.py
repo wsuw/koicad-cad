@@ -279,6 +279,10 @@ class Assembly:
         anchor: MountAnchor = "origin",
     ) -> Assembly:
         """Declaratively mount a committed version of another workspace project."""
+        if isinstance(name, str) and "__" in name:
+            raise ValueError(
+                f"Invalid mount name {name!r}: double underscore '__' is reserved as sub-assembly hierarchy delimiter"
+            )
         if not isinstance(project, str) or not project.strip():
             raise ValueError(f"Invalid mount project {project!r}: must be a non-empty string")
         project_clean = project.strip()

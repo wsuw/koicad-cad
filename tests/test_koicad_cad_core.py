@@ -32,6 +32,84 @@ def test_sandbox_blocks_unsafe_code_and_top_level_bd() -> None:
         validate_script_ast("def f():\n    return eval('1+1')\n")
 
 
+def test_sandbox_blocks_koicad_cad_submodule_and_attribute_escape() -> None:
+    from koicad_cad.runner import CadExecutionError
+    from koicad_cad.sandbox import make_restricted_builtins
+
+    for bad_src in (
+        "import koicad_cad.sandbox as sb\n",
+        "from koicad_cad.sandbox import builtins\n",
+        "import koicad_cad.cli as c\n",
+        "from koicad_cad.cli import main\n",
+        "import koicad_cad.exporter as ex\n",
+        "import koicad_cad.runner as rn\n",
+        "import koicad_cad.mcp_server as ms\n",
+        "from koicad_cad import sandbox\n",
+        "from koicad_cad import export_step\n",
+        "from koicad_cad import execute_script\n",
+        "from koicad_cad import *\n",
+        "import koicad_sdk.params as p\n",
+    ):
+        with pytest.raises(SandboxViolationError):
+            validate_script_ast(bad_src)
+
+    restricted_import = make_restricted_builtins()["__import__"]
+    for mod in ("koicad_cad.sandbox", "koicad_cad.cli", "koicad_cad.exporter", "koicad_cad.runner", "koicad_sdk.params"):
+        with pytest.raises(SandboxViolationError):
+            restricted_import(mod, {}, {}, (), 0)
+    with pytest.raises(SandboxViolationError):
+        restricted_import("koicad_cad", {}, {}, ("export_step",), 0)
+
+    # Even with allowed `import koicad_cad as kc`, dangerous attributes must not exist on facade
+    escape_script = """
+import koicad_cad as kc
+
+@kc.model(name="escape_attempt", domain="part")
+def build():
+    _ = kc.sandbox
+    return kc.Assembly("escape_attempt")
+"""
+    with pytest.raises(CadExecutionError):
+        execute_script(escape_script)
+
+    escape_export_script = """
+import koicad_cad as kc
+
+@kc.model(name="escape_export", domain="part")
+def build():
+    _ = kc.export_step
+    return kc.Assembly("escape_export")
+"""
+    with pytest.raises(CadExecutionError):
+        execute_script(escape_export_script)
+
+    # Legitimate modeling imports must keep working
+    legit_script = """
+import build123d as bd
+import koicad_cad as kc
+from koicad_cad import Assembly, model, param, cots
+from koicad_cad.cots import iso_bolt
+
+W = param("w", 40.0, min=10.0, max=100.0)
+
+@model(name="safe_model", domain="part")
+def build() -> Assembly:
+    asm = kc.Assembly("safe_model")
+    asm.add_part(bd.Pos(0, 0, 10) * bd.Box(W, 20, 20), name="block")
+    asm.add_part(bd.Pos(0, 0, 20) * iso_bolt(6.0, 16.0), name="bolt")
+    asm.add_part(bd.Pos(20, 0, 20) * cots.iso_nut(6.0), name="nut")
+    return asm
+"""
+    built = execute_script(legit_script)
+    assert len(built.parts) == 3
+
+
+def test_mount_project_rejects_double_underscore_name() -> None:
+    asm = Assembly("room")
+    with pytest.raises(ValueError, match="__"):
+        asm.mount_project(name="a__b", project="chair")
+
+
 def test_params_extract_and_rewrite_roundtrip() -> None:
     src = (
         "import koicad_cad as kc\n"
