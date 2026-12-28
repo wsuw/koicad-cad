@@ -7,6 +7,8 @@ Part of the modular **KOICAD** ecosystem:
 - **`koicad-sdf`** — Organic Signed Distance Field & watertight `manifold3d` mesh engine
 - **`koicad-rig`** — Black-box parameter prober, AST formula engine & 60fps `CompiledRig` / `KHR_interactivity`
 
+> **Documentation**: [完整中文用户指南（docs/USER_GUIDE.md）](docs/USER_GUIDE.md)
+
 ## Installation & Quickstart
 
 ```bash

@@ -44,6 +44,9 @@ mcp = [
 ]
 dev = [
     "pytest>=8.0",
+    "matplotlib>=3.8",
+    "pillow>=10.0",
+    "mcp>=1.2.0",
 ]
 docs = [
     "mkdocs-material>=9.5",
